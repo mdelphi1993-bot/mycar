@@ -1,4 +1,4 @@
-```yaml
+
 name: Build MyCar Android APK
 
 on:
@@ -23,23 +23,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check and extract source
+      - name: Extract source
         shell: bash
         run: |
           set -euo pipefail
-
           test -f MyCar-Android-source.zip
           unzip -tq MyCar-Android-source.zip
           unzip -q MyCar-Android-source.zip
-
           test -f MyCar-Android/settings.gradle
-          test -f MyCar-Android/build.gradle
           test -f MyCar-Android/app/build.gradle
-          test -f MyCar-Android/app/src/main/AndroidManifest.xml
           test -f MyCar-Android/app/src/main/assets/index.html
-          test -f MyCar-Android/app/src/main/assets/app.js
-
-          echo "Source validation completed successfully"
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -51,39 +44,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-
-          if [ ! -d "$SDK/cmdline-tools" ]; then
-            echo "Android SDK command-line tools not found"
-            exit 1
-          fi
-
-          SDKMANAGER="$(find "$SDK/cmdline-tools" \
-            -type f -name sdkmanager -print -quit)"
-
-          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
-            echo "sdkmanager executable not found"
-            exit 1
-          fi
-
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-
-          echo "Android SDK: $SDK"
-          echo "SDK Manager: $SDKMANAGER"
-
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses
           set -o pipefail
-
           "$SDKMANAGER" --sdk_root="$SDK" --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
-
-          echo "Android SDK configuration completed"
 
       - name: Configure Java and Kotlin
         shell: bash
@@ -93,11 +65,9 @@ jobs:
               id 'com.android.application'
               id 'org.jetbrains.kotlin.android'
           }
-
           android {
               namespace 'ir.mycar.app'
               compileSdk 35
-
               defaultConfig {
                   applicationId 'ir.mycar.app'
                   minSdk 24
@@ -105,54 +75,32 @@ jobs:
                   versionCode 1
                   versionName '1.0.0'
               }
-
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
-
               kotlinOptions {
                   jvmTarget = '17'
               }
           }
           EOF
 
-          echo "Java and Kotlin targets configured"
-
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Check build configuration
-        working-directory: MyCar-Android
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          gradle --version
-          echo "Gradle configuration check completed"
-
       - name: Build APK
         working-directory: MyCar-Android
-        run: |
-          gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
-
           APK="MyCar-Android/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -s "$APK" ]; then
-            echo "APK file was not generated"
-            exit 1
-          fi
-
-          echo "APK successfully generated"
+          test -s "$APK"
           ls -lh "$APK"
-          file "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -161,4 +109,3 @@ jobs:
           path: MyCar-Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-```
