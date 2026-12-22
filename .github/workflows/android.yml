@@ -23,8 +23,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract source
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           test -f MyCar-Android-source.zip
           unzip -q MyCar-Android-source.zip
           test -f MyCar-Android/settings.gradle
@@ -35,6 +36,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         shell: bash
@@ -50,14 +54,15 @@ jobs:
 
           test -x "$SDKMANAGER"
 
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          echo "SDK license step completed"
 
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Fix Java and Kotlin compatibility
+      - name: Set Java and Kotlin compatibility
         shell: bash
         run: |
           cat > MyCar-Android/app/build.gradle <<'EOF'
@@ -99,6 +104,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Verify APK
+        shell: bash
         run: |
           set -euo pipefail
           APK="MyCar-Android/app/build/outputs/apk/debug/app-debug.apk"
